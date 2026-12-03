@@ -865,12 +865,20 @@ class _TransactionCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    amountText,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: amountColor,
-                      fontWeight: FontWeight.w700,
-                    ).tabular,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 118),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        amountText,
+                        maxLines: 1,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: amountColor,
+                          fontWeight: FontWeight.w700,
+                        ).tabular,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Container(

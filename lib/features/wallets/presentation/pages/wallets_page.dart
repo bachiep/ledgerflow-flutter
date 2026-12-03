@@ -6,6 +6,7 @@ import 'package:ledgerflow_flutter/core/utils/currency_formatter.dart';
 import 'package:ledgerflow_flutter/core/widgets/state_widgets.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet.dart';
 import 'package:ledgerflow_flutter/features/wallets/presentation/cubit/wallets_cubit.dart';
+import 'package:ledgerflow_flutter/features/wallets/presentation/widgets/backup_restore_sheet.dart';
 import 'package:ledgerflow_flutter/features/wallets/presentation/widgets/transfer_modal.dart';
 
 class WalletsPage extends StatelessWidget {
@@ -43,13 +44,37 @@ class WalletsPage extends StatelessWidget {
                 message: message,
                 onRetry: () => context.read<WalletsCubit>().start(),
               ),
-            WalletsEmpty() => EmptyStateWidget(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'No wallets yet',
-                subtitle:
-                    'Create a personal or shared group wallet to track balances offline.',
-                actionLabel: 'Create Wallet',
-                onAction: () => _openCreateWalletSheet(context),
+            WalletsEmpty() => Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      EmptyStateWidget(
+                        icon: Icons.account_balance_wallet_outlined,
+                        title: 'No wallets yet',
+                        subtitle:
+                            'Create a personal or shared group wallet to track balances offline.',
+                        actionLabel: 'Create Wallet',
+                        onAction: () => _openCreateWalletSheet(context),
+                        padding: EdgeInsets.zero,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('backup_restore_button'),
+                        onPressed: () => BackupRestoreSheet.show(
+                          context,
+                          initialMode: BackupSheetMode.restore,
+                        ),
+                        icon: const Icon(
+                          Icons.settings_backup_restore_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Backup / Restore'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             WalletsLoaded(:final wallets, :final totalBalanceMinor) =>
               _WalletsLoadedView(
@@ -118,22 +143,30 @@ class _WalletsLoadedView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: colors.border),
-                      ),
-                      child: Text(
-                        '${wallets.length} wallets • $totalTxCount txns',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ).tabular,
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 128),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${wallets.length} wallets • $totalTxCount txns',
+                            maxLines: 1,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ).tabular,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -180,26 +213,71 @@ class _WalletsLoadedView extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    key: const Key('quick_transfer_button'),
-                    onPressed: () {
-                      if (wallets.length < 2) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Create at least 2 wallets to transfer funds.',
-                            ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('quick_transfer_button'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
                           ),
-                        );
-                        return;
-                      }
-                      TransferModal.show(context, wallets: wallets);
-                    },
-                    icon: const Icon(Icons.swap_horiz, size: 18),
-                    label: const Text('Transfer Funds'),
-                  ),
+                        ),
+                        onPressed: () {
+                          if (wallets.length < 2) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Create at least 2 wallets to transfer funds.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          TransferModal.show(context, wallets: wallets);
+                        },
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.swap_horiz, size: 17),
+                              SizedBox(width: 6),
+                              Text('Transfer Funds'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('backup_restore_button'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: () => BackupRestoreSheet.show(context),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.settings_backup_restore_outlined,
+                                size: 17,
+                              ),
+                              SizedBox(width: 6),
+                              Text('Backup / Restore'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -369,14 +447,22 @@ class _WalletCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        CurrencyFormatter.format(
-                          wallet.currentBalanceMinor,
-                          currency: wallet.currency,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            CurrencyFormatter.format(
+                              wallet.currentBalanceMinor,
+                              currency: wallet.currency,
+                            ),
+                            maxLines: 1,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ).tabular,
+                          ),
                         ),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ).tabular,
                       ),
                     ],
                   ),

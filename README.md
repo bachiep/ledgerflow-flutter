@@ -4,7 +4,7 @@ Offline-first personal and shared expense tracker built with Flutter, `flutter_b
 
 [![Flutter CI](https://github.com/bachiep/ledgerflow-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/bachiep/ledgerflow-flutter/actions/workflows/ci.yml)
 [![Live Web Demo](https://img.shields.io/badge/Demo-Try%20Live%20Web%20App-0EA5E9?logo=googlechrome&logoColor=white)](https://bachiep.github.io/ledgerflow-flutter/)
-[![Release APK](https://img.shields.io/badge/APK-v2.1.0%20Release-10B981?logo=android&logoColor=white)](https://github.com/bachiep/ledgerflow-flutter/releases/tag/v2.1.0)
+[![Release APK](https://img.shields.io/badge/APK-v2.2.0%20Release-10B981?logo=android&logoColor=white)](https://github.com/bachiep/ledgerflow-flutter/releases/tag/v2.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -71,7 +71,7 @@ sequenceDiagram
   - [`AppDatabase.watchMonthlyAnalyticsSql`](lib/core/database/app_database.dart) computes monthly KPIs, category breakdowns, and trailing 6-month `strftime('%Y-%m', ...)` income/expense series rendered via [`CashflowTrendChart`](lib/features/analytics/presentation/widgets/cashflow_trend_chart.dart) (`CustomPainter`) and [`CashflowDonutChart`](lib/features/analytics/presentation/widgets/cashflow_donut_chart.dart), tuned so both trend bars and budget progress bars fit cleanly on `393x852` viewports.
   - [`BudgetEditorSheet`](lib/features/analytics/presentation/widgets/budget_editor_sheet.dart) persists category budget limits directly to SQLite and refreshes `Near limit` (`>= 80%`) / `Over budget` (`>= 100%`) badges immediately.
   - [`CsvStatementExporter`](lib/features/analytics/domain/csv_statement_exporter.dart) and [`CsvExportSheet`](lib/features/analytics/presentation/widgets/csv_export_sheet.dart) generate RFC-4180 monthly CSV statements with spreadsheet formula-prefix neutralization (`=`, `+`, `-`, `@`), line-by-line monospace preview, and clipboard export.
-- **Enriched Wallets, Quick Transfer & Concurrency-Safe Sync:** [`WalletsPage`](lib/features/wallets/presentation/pages/wallets_page.dart) displays SQL-computed monthly inflow, outflow, net delta, transaction count, Personal/Shared badges, a [`TransferModal`](lib/features/wallets/presentation/widgets/transfer_modal.dart) action for atomic wallet transfers, and 1-tap filtered Ledger navigation; [`SyncBloc`](lib/features/sync/presentation/bloc/sync_bloc.dart) uses `droppable()` alongside [`SyncOutboxInspectorSheet`](lib/features/sync/presentation/widgets/sync_outbox_inspector_sheet.dart) and LWW tombstone merging.
+- **Enriched Wallets, Quick Transfer, Portable JSON Backup & Concurrency-Safe Sync:** [`WalletsPage`](lib/features/wallets/presentation/pages/wallets_page.dart) displays SQL-computed monthly inflow, outflow, net delta, transaction count, Personal/Shared badges, a [`TransferModal`](lib/features/wallets/presentation/widgets/transfer_modal.dart) action for atomic wallet transfers, a [`BackupRestoreSheet`](lib/features/wallets/presentation/widgets/backup_restore_sheet.dart) backed by [`LedgerBackupCodec`](lib/features/wallets/domain/ledger_backup_codec.dart) (`ledgerflow_backup_v1` 64-bit FNV-1a checksummed snapshot export & atomic Last-Write-Wins SQLite restore), and 1-tap filtered Ledger navigation; [`SyncBloc`](lib/features/sync/presentation/bloc/sync_bloc.dart) uses `droppable()` alongside [`SyncOutboxInspectorSheet`](lib/features/sync/presentation/widgets/sync_outbox_inspector_sheet.dart) and LWW tombstone merging.
 
 ---
 
@@ -110,7 +110,7 @@ flutter run
 On the **Welcome** screen, tap **Continue as Guest (30-Day Sample Data)**. This runs entirely offline using local SQLite + [`SimulatedRemoteSyncDataSource`](lib/features/sync/data/simulated_remote_sync_data_source.dart):
 1. Explore date-grouped transactions on **Ledger**, tap any row to edit, or delete and tap **UNDO** within 5 seconds to restore atomically.
 2. Open **Analytics** to inspect the 6-Month Cashflow Trend bar chart and category budget progress bars side-by-side, tap any category row to adjust its monthly budget cap, or tap **Export CSV** for formula-safe RFC-4180 statement preview and clipboard copy.
-3. Open **Wallets** to review monthly inflow, outflow, net delta, and transaction counts per personal or shared wallet, tap **Transfer Funds** to execute an atomic wallet-to-wallet balance transfer with overdraft validation, or tap a wallet card to jump directly to its filtered ledger with a 1-tap **Show All** banner.
+3. Open **Wallets** to review monthly inflow, outflow, net delta, and transaction counts per personal or shared wallet, tap **Transfer Funds** to execute an atomic wallet-to-wallet balance transfer with overdraft validation, tap **Backup / Restore** to export or restore a checksummed `ledgerflow_backup_v1` JSON snapshot, or tap a wallet card to jump directly to its filtered ledger with a 1-tap **Show All** banner.
 4. Tap the cloud status icon in the top bar to open **Sync Outbox Inspector**, toggle **Simulate Offline**, and watch mutations transition `PENDING -> SYNCED`.
 
 ### 3. (Optional) Connect Your Own Supabase Project
@@ -137,13 +137,13 @@ flutter build apk --release
 | Date-Grouped Ledger | 6-Month Trend & Budgets | Sync Outbox Inspector | Wallets & Transfer (OLED Dark) | Offline CSV Statement |
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/01-ledger-transactions.png" width="175" alt="Ledger Transactions" /> | <img src="docs/screenshots/02-analytics-cashflow.png" width="175" alt="Analytics Cashflow" /> | <img src="docs/screenshots/03-sync-outbox-inspector.png" width="175" alt="Sync Outbox Inspector" /> | <img src="docs/screenshots/04-wallets-dark-mode.png" width="175" alt="Wallets Dark Mode" /> | <img src="docs/screenshots/05-csv-budget-sheet.png" width="175" alt="Offline CSV Statement Export" /> |
-| Chronological day sections with net subtotals, active wallet filter banner & `SYNCED` pills | 6-month SQL trend chart & category budget progress bars visible on `393x852` | In-app **Simulate Offline** toggle and live `sync_outbox` `PENDING` queue | Personal & Shared badges, monthly inflow/outflow/net delta & **Transfer Funds** modal | RFC-4180 CSV preview with formula-injection protection & clipboard copy |
+| Chronological day sections with net subtotals, active wallet filter banner & `SYNCED` pills | 6-month SQL trend chart & category budget progress bars visible on `393x852` | In-app **Simulate Offline** toggle and live `sync_outbox` `PENDING` queue | Personal & Shared badges, monthly cashflow & **Transfer Funds** / **Backup / Restore** actions | RFC-4180 CSV preview with formula-injection protection & clipboard copy |
 
 ---
 
 ## Testing & Verification
 
-Run static analysis and the complete automated test suite (`62` tests across `13` test files — `61` active unit, SQLite, BLoC, and widget tests plus `1` `--dart-define=WRITE_SCREENSHOTS=true` guarded screenshot test):
+Run static analysis and the complete automated test suite (`70` tests across `14` test files — `69` active unit, SQLite, BLoC, and widget tests plus `1` `--dart-define=WRITE_SCREENSHOTS=true` guarded screenshot test):
 
 ```bash
 flutter analyze --no-pub
@@ -163,6 +163,7 @@ flutter test --no-pub --concurrency=1 --timeout 30s
 - **Transactions, Date Grouping, Edit & Undo (`13` tests):** `TransactionSearchBloc` `restartable()` 300ms debounce, `TransactionFilterCubit` combinations (`3`), `TransactionsCubit` reactive streams, delete & restore (`5`), `LedgerPage` empty-to-created, date-grouped daily sections, tap-to-edit, 5-second `UNDO` SnackBar recovery, and `320px`/`393px` zero-overflow checks across all 3 tabs (`5`).
 - **Analytics, 6M Trend, Budget Editor & CSV Export (`7` tests):** Monthly & 6-month trailing SQL aggregations, UTC month boundaries, `CsvStatementExporter` RFC-4180 quoting & formula-injection escaping (`=`, `+`, `-`, `@`), `AnalyticsEmpty` -> `AnalyticsLoaded` month navigation, `BudgetEditorSheet` live threshold transitions, and `CsvExportSheet` clipboard copy.
 - **Sync, Outbox Inspector & Wallets (`15` tests):** `SyncBloc` `droppable()` duplicate prevention, push error retention + retry, LWW delta conflict resolution, 1-tap Guest onboarding (`6`), `SyncInspectorCubit`, `Simulate Offline -> PENDING -> SYNCED` flow, shared group wallet creation, `TransferModal` overdraft validation & atomic transfer execution, `LedgerPage` active wallet filter banner & 1-tap `Show All` reset, cross-device tombstone propagation, and `320px` keyboard-inset modal layout check (`9`).
+- **Portable JSON Snapshot Backup & Atomic Restore (`8` tests):** `LedgerBackupCodec` 64-bit FNV-1a checksum round-trip, fresh-database atomic balance/budget/tombstone/`sync_outbox` restoration, idempotent re-import (`0` applied, `N` unchanged), strict LWW preservation of newer local edits, rejection of malformed JSON / tampered checksum / `amountMinor <= 0` / invalid types / dangling `walletId` with zero partial mutations (`7`), and `BackupRestoreSheet` `320x640` & `393x852` responsive widget verification (`1`).
 - **App Shell Smoke & Screenshot Guard (`2` tests):** `LedgerFlowApp` 3-tab navigation shell + theme toggle (`1`) and `WRITE_SCREENSHOTS` guarded screenshot render test (`1`).
 
 ---
@@ -190,10 +191,10 @@ lib/
     ├── auth/               # Guest offline mode & optional Supabase email/password auth
     ├── sync/               # SyncBloc (droppable), SyncOutboxInspectorSheet, LWW sync engine
     ├── transactions/       # Date-grouped Ledger, active wallet filter banner, TransactionsCubit, SearchBloc, FormSheet
-    └── wallets/            # Personal & shared group wallets, atomic TransferModal, monthly inflow/outflow/net delta
+    └── wallets/            # Personal & shared group wallets, TransferModal, BackupRestoreSheet & LedgerBackupCodec
 supabase/
 └── schema.sql              # Postgres schema + RLS policies (auth.uid() = user_id)
-test/                       # Unit, Drift DB, BLoC/Cubit, CSV, and Widget integration tests (13 files)
+test/                       # Unit, Drift DB, BLoC/Cubit, CSV, Backup, and Widget integration tests (14 files)
 ```
 
 ---
