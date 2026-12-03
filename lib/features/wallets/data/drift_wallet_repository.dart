@@ -3,6 +3,7 @@ import 'package:ledgerflow_flutter/core/error/failure.dart';
 import 'package:ledgerflow_flutter/core/models/sync_status.dart';
 import 'package:ledgerflow_flutter/core/result/result.dart';
 import 'package:ledgerflow_flutter/core/time/clock.dart';
+import 'package:ledgerflow_flutter/features/wallets/domain/ledger_backup_codec.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet_repository.dart';
 import 'package:uuid/uuid.dart';
@@ -138,6 +139,48 @@ class DriftWalletRepository implements WalletRepository {
     } catch (error) {
       return Err(
         DatabaseFailure('Failed to complete wallet transfer.', cause: error),
+      );
+    }
+  }
+
+  @override
+  Future<Result<BackupEnvelope>> exportBackupSnapshot() async {
+    try {
+      final envelope = await _db.exportBackupSnapshot(
+        nowUtc: _clock.nowUtc(),
+      );
+      return Success(envelope);
+    } catch (error) {
+      return Err(
+        DatabaseFailure('Failed to export backup snapshot.', cause: error),
+      );
+    }
+  }
+
+  @override
+  Future<Result<BackupImportResult>> importBackupJson(String rawJson) async {
+    try {
+      final existingWalletIds = (await _db.select(_db.wallets).get())
+          .map((w) => w.id)
+          .toSet();
+      final existingCategoryIds = (await _db.select(_db.categories).get())
+          .map((c) => c.id)
+          .toSet();
+      final envelope = LedgerBackupCodec.parseAndValidate(
+        rawJson,
+        existingWalletIds: existingWalletIds,
+        existingCategoryIds: existingCategoryIds,
+      );
+      final result = await _db.importBackupSnapshotAtomic(
+        envelope,
+        importedAtEpochMs: _clock.nowUtc().millisecondsSinceEpoch,
+      );
+      return Success(result);
+    } on BackupValidationException catch (error) {
+      return Err(ValidationFailure(error.message, cause: error));
+    } catch (error) {
+      return Err(
+        DatabaseFailure('Failed to restore backup snapshot.', cause: error),
       );
     }
   }

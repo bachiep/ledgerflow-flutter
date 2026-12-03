@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ledgerflow_flutter/core/result/result.dart';
+import 'package:ledgerflow_flutter/features/wallets/domain/ledger_backup_codec.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet_repository.dart';
 
@@ -94,6 +95,14 @@ class WalletsCubit extends Cubit<WalletsState> {
       amountMinor: amountMinor,
       note: note,
     );
+  }
+
+  Future<Result<BackupEnvelope>> exportBackupSnapshot() {
+    return _repository.exportBackupSnapshot();
+  }
+
+  Future<Result<BackupImportResult>> importBackupJson(String rawJson) {
+    return _repository.importBackupJson(rawJson);
   }
 
   @override

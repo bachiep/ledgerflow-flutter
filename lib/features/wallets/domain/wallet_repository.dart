@@ -1,4 +1,5 @@
 import 'package:ledgerflow_flutter/core/result/result.dart';
+import 'package:ledgerflow_flutter/features/wallets/domain/ledger_backup_codec.dart';
 import 'package:ledgerflow_flutter/features/wallets/domain/wallet.dart';
 
 abstract interface class WalletRepository {
@@ -17,4 +18,8 @@ abstract interface class WalletRepository {
     required int amountMinor,
     String note = '',
   });
+
+  Future<Result<BackupEnvelope>> exportBackupSnapshot();
+
+  Future<Result<BackupImportResult>> importBackupJson(String rawJson);
 }

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:ledgerflow_flutter/core/database/connection/connection.dart';
 import 'package:ledgerflow_flutter/core/database/tables/ledger_tables.dart';
+import 'package:ledgerflow_flutter/features/wallets/domain/ledger_backup_codec.dart';
+import 'package:uuid/uuid.dart';
 
 part 'app_database.g.dart';
 
@@ -987,6 +989,228 @@ class AppDatabase extends _$AppDatabase {
       }
 
       return appliedCount;
+    });
+  }
+
+  /// Exports a deterministic point-in-time snapshot of all categories, wallets,
+  /// and transactions (including soft-delete tombstones) inside a read transaction.
+  Future<BackupEnvelope> exportBackupSnapshot({
+    required DateTime nowUtc,
+  }) {
+    return transaction(() async {
+      final categoryRows = await (select(categories)
+            ..orderBy([(c) => OrderingTerm.asc(c.id)]))
+          .get();
+      final walletRows = await (select(wallets)
+            ..orderBy([(w) => OrderingTerm.asc(w.id)]))
+          .get();
+      final txRows = await (select(transactions)
+            ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+          .get();
+
+      return BackupEnvelope.create(
+        exportedAtUtc: nowUtc.toUtc(),
+        categories: categoryRows
+            .map(
+              (c) => BackupCategoryRecord(
+                id: c.id,
+                name: c.name,
+                type: c.type,
+                iconName: c.iconName,
+                colorHex: c.colorHex,
+                monthlyBudgetMinor: c.monthlyBudgetMinor,
+                updatedAtEpochMs: c.updatedAtEpochMs,
+              ),
+            )
+            .toList(growable: false),
+        wallets: walletRows
+            .map(
+              (w) => BackupWalletRecord(
+                id: w.id,
+                name: w.name,
+                currency: w.currency,
+                initialBalanceMinor: w.initialBalanceMinor,
+                isShared: w.isShared,
+                updatedAtEpochMs: w.updatedAtEpochMs,
+                deletedAtEpochMs: w.deletedAtEpochMs,
+              ),
+            )
+            .toList(growable: false),
+        transactions: txRows
+            .map(
+              (t) => BackupTransactionRecord(
+                id: t.id,
+                walletId: t.walletId,
+                categoryId: t.categoryId,
+                type: t.type,
+                amountMinor: t.amountMinor,
+                note: t.note,
+                occurredAtEpochMs: t.occurredAtEpochMs,
+                updatedAtEpochMs: t.updatedAtEpochMs,
+                deletedAtEpochMs: t.deletedAtEpochMs,
+              ),
+            )
+            .toList(growable: false),
+      );
+    });
+  }
+
+  /// Atomically validates and merges [envelope] into local SQLite via
+  /// deterministic Last-Write-Wins (`incoming.updatedAtEpochMs > existing.updatedAtEpochMs`),
+  /// marking newly applied wallets and transactions as `pending` and appending
+  /// matching `sync_outbox` records for downstream cloud synchronization.
+  Future<BackupImportResult> importBackupSnapshotAtomic(
+    BackupEnvelope envelope, {
+    required int importedAtEpochMs,
+  }) {
+    return transaction(() async {
+      final existingCategoryRows = await select(categories).get();
+      final existingWalletRows = await select(wallets).get();
+      final existingTxRows = await select(transactions).get();
+
+      final existingCategories = {
+        for (final row in existingCategoryRows) row.id: row,
+      };
+      final existingWallets = {
+        for (final row in existingWalletRows) row.id: row,
+      };
+      final existingTransactions = {
+        for (final row in existingTxRows) row.id: row,
+      };
+
+      LedgerBackupCodec.validateEnvelope(
+        envelope,
+        existingWalletIds: existingWallets.keys.toSet(),
+        existingCategoryIds: existingCategories.keys.toSet(),
+      );
+
+      const uuid = Uuid();
+      var categoriesApplied = 0;
+      var walletsApplied = 0;
+      var transactionsApplied = 0;
+      var skippedOlder = 0;
+
+      for (final cat in envelope.categories) {
+        final existing = existingCategories[cat.id];
+        if (existing != null &&
+            cat.updatedAtEpochMs <= existing.updatedAtEpochMs) {
+          skippedOlder++;
+          continue;
+        }
+
+        await into(categories).insertOnConflictUpdate(
+          CategoriesCompanion.insert(
+            id: cat.id,
+            name: cat.name,
+            type: cat.type,
+            iconName: cat.iconName,
+            colorHex: cat.colorHex,
+            monthlyBudgetMinor: Value(cat.monthlyBudgetMinor),
+            updatedAtEpochMs: cat.updatedAtEpochMs,
+          ),
+        );
+        categoriesApplied++;
+      }
+
+      for (final wallet in envelope.wallets) {
+        final existing = existingWallets[wallet.id];
+        if (existing != null &&
+            wallet.updatedAtEpochMs <= existing.updatedAtEpochMs) {
+          skippedOlder++;
+          continue;
+        }
+
+        await into(wallets).insertOnConflictUpdate(
+          WalletsCompanion.insert(
+            id: wallet.id,
+            name: wallet.name,
+            currency: Value(wallet.currency),
+            initialBalanceMinor: Value(wallet.initialBalanceMinor),
+            isShared: Value(wallet.isShared),
+            updatedAtEpochMs: wallet.updatedAtEpochMs,
+            deletedAtEpochMs: Value(wallet.deletedAtEpochMs),
+            syncStatus: const Value('pending'),
+          ),
+        );
+
+        final payload = jsonEncode({
+          'id': wallet.id,
+          'name': wallet.name,
+          'currency': wallet.currency,
+          'initial_balance_minor': wallet.initialBalanceMinor,
+          'is_shared': wallet.isShared,
+          'updated_at_epoch_ms': wallet.updatedAtEpochMs,
+          'deleted_at_epoch_ms': wallet.deletedAtEpochMs,
+        });
+
+        await into(syncOutbox).insert(
+          SyncOutboxCompanion.insert(
+            id: uuid.v4(),
+            entityType: 'wallet',
+            entityId: wallet.id,
+            operation: wallet.deletedAtEpochMs != null ? 'delete' : 'upsert',
+            payloadJson: payload,
+            createdAtEpochMs: importedAtEpochMs,
+          ),
+        );
+        walletsApplied++;
+      }
+
+      final txOutboxEpochMs = importedAtEpochMs + 1;
+      for (final tx in envelope.transactions) {
+        final existing = existingTransactions[tx.id];
+        if (existing != null &&
+            tx.updatedAtEpochMs <= existing.updatedAtEpochMs) {
+          skippedOlder++;
+          continue;
+        }
+
+        await into(transactions).insertOnConflictUpdate(
+          TransactionsCompanion.insert(
+            id: tx.id,
+            walletId: tx.walletId,
+            categoryId: tx.categoryId,
+            type: tx.type,
+            amountMinor: tx.amountMinor,
+            note: Value(tx.note),
+            occurredAtEpochMs: tx.occurredAtEpochMs,
+            updatedAtEpochMs: tx.updatedAtEpochMs,
+            deletedAtEpochMs: Value(tx.deletedAtEpochMs),
+            syncStatus: const Value('pending'),
+          ),
+        );
+
+        final payload = jsonEncode({
+          'id': tx.id,
+          'wallet_id': tx.walletId,
+          'category_id': tx.categoryId,
+          'type': tx.type,
+          'amount_minor': tx.amountMinor,
+          'note': tx.note,
+          'occurred_at_epoch_ms': tx.occurredAtEpochMs,
+          'updated_at_epoch_ms': tx.updatedAtEpochMs,
+          'deleted_at_epoch_ms': tx.deletedAtEpochMs,
+        });
+
+        await into(syncOutbox).insert(
+          SyncOutboxCompanion.insert(
+            id: uuid.v4(),
+            entityType: 'transaction',
+            entityId: tx.id,
+            operation: tx.deletedAtEpochMs != null ? 'delete' : 'upsert',
+            payloadJson: payload,
+            createdAtEpochMs: txOutboxEpochMs,
+          ),
+        );
+        transactionsApplied++;
+      }
+
+      return BackupImportResult(
+        categoriesApplied: categoriesApplied,
+        walletsApplied: walletsApplied,
+        transactionsApplied: transactionsApplied,
+        skippedOlder: skippedOlder,
+      );
     });
   }
 }
