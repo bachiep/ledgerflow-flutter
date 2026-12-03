@@ -1,15 +1,10 @@
 # LedgerFlow — Offline-First Personal & Group Expense Ledger
 
-> An offline-first personal and shared expense tracker built with Flutter, BLoC, Drift (SQLite), transactional outbox synchronization, and Supabase.
+Offline-first personal and shared expense tracker built with Flutter, `flutter_bloc`, Drift (SQLite), transactional outbox synchronization, and optional Supabase cloud sync. [Try the Live WebAssembly Demo](https://bachiep.github.io/ledgerflow-flutter/).
 
 [![Flutter CI](https://github.com/bachiep/ledgerflow-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/bachiep/ledgerflow-flutter/actions/workflows/ci.yml)
 [![Live Web Demo](https://img.shields.io/badge/Demo-Try%20Live%20Web%20App-0EA5E9?logo=googlechrome&logoColor=white)](https://bachiep.github.io/ledgerflow-flutter/)
-![Version](https://img.shields.io/badge/Version-2.1.0-1E40AF)
 [![Release APK](https://img.shields.io/badge/APK-v2.1.0%20Release-10B981?logo=android&logoColor=white)](https://github.com/bachiep/ledgerflow-flutter/releases/tag/v2.1.0)
-![Flutter](https://img.shields.io/badge/Flutter-3.41.6-02569B?logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-3.11.4-0175C2?logo=dart&logoColor=white)
-![State Management](https://img.shields.io/badge/State-flutter__bloc-673AB7)
-![Local DB](https://img.shields.io/badge/Database-Drift%20SQLite-0F766E)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -70,7 +65,7 @@ sequenceDiagram
 ## Key Technical Highlights
 
 - **Atomic Transactional Outbox, Wallet Transfers & 5-Second Undo Recovery:** [`AppDatabase.upsertTransactionAtomic`](lib/core/database/app_database.dart), [`transferAtomic`](lib/core/database/app_database.dart), [`softDeleteTransactionAtomic`](lib/core/database/app_database.dart), and [`restoreTransactionAtomic`](lib/core/database/app_database.dart) execute domain mutations and `sync_outbox` appends inside SQLite `transaction(...)` blocks (`PRAGMA foreign_keys = ON`). Wallet-to-wallet transfers validate balance constraints, debit source and credit destination wallets with paired `pending` ledger rows, and enqueue matching outbox mutations atomically. Deleting from the card menu, swipe gesture, or edit sheet triggers a 5-second `UNDO` SnackBar backed by atomic outbox restoration.
-- **Swiss Fintech Theme & Responsive Zero-Overlap Layout:** [`AppTheme`](lib/core/theme/app_theme.dart) pairs Deep Trust Blue (`#1E40AF`), Emerald (`#059669`), and Crimson (`#DC2626`) across crisp `1px`-bordered Light (`#F8FAFC`) and OLED Dark (`#090D16`) surfaces, `FontFeature.tabularFigures()` column alignment, and `96dp` bottom scroll clearance verified across `320px` and `393px` viewports.
+- **High-Contrast Light & OLED Dark Themes:** [`AppTheme`](lib/core/theme/app_theme.dart) uses crisp `1px`-bordered Light (`#F8FAFC`) and OLED Dark (`#090D16`) surfaces, `FontFeature.tabularFigures()` column alignment, and `96dp` bottom scroll clearance verified across `320px` and `393px` viewports.
 - **Date-Grouped Ledger, Active Wallet Filter Banner & Tap-to-Edit:** [`LedgerPage`](lib/features/transactions/presentation/pages/ledger_page.dart) groups entries chronologically (`Today`, `Yesterday`, formatted date) with daily net cashflow subtotals, debounced search (`restartable()` 300ms in [`TransactionSearchBloc`](lib/features/transactions/presentation/bloc/transaction_search_bloc.dart)), an explicit top `"Showing: [Wallet Name]"` filter banner with 1-tap `Show All` reset when navigating from Wallets, and prefilled [`TransactionFormSheet`](lib/features/transactions/presentation/widgets/transaction_form_sheet.dart) editing.
 - **6-Month SQL Trend, Interactive Budget Editor & Offline CSV Export:**
   - [`AppDatabase.watchMonthlyAnalyticsSql`](lib/core/database/app_database.dart) computes monthly KPIs, category breakdowns, and trailing 6-month `strftime('%Y-%m', ...)` income/expense series rendered via [`CashflowTrendChart`](lib/features/analytics/presentation/widgets/cashflow_trend_chart.dart) (`CustomPainter`) and [`CashflowDonutChart`](lib/features/analytics/presentation/widgets/cashflow_donut_chart.dart), tuned so both trend bars and budget progress bars fit cleanly on `393x852` viewports.
@@ -84,7 +79,7 @@ sequenceDiagram
 
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
-| Framework | Flutter `3.41.6` / Dart `3.11.4` | Cross-platform UI, Dart 3 `sealed class` exhaustiveness, Swiss Fintech Light & OLED Dark themes |
+| Framework | Flutter `3.41.6` / Dart `3.11.4` | Cross-platform UI, Dart 3 `sealed class` exhaustiveness, Light & OLED Dark themes |
 | State Management | `flutter_bloc`, `bloc_concurrency`, `equatable` | Explicit state transitions, `Cubit` for UI filters/analytics, `Bloc` (`restartable()`, `droppable()`) |
 | Local Persistence | `drift`, `sqlite3`, `sqlite3_flutter_libs` | Type-safe SQLite schema, atomic transactions, SQL aggregations, reactive `Stream` queries |
 | Cloud Sync & Auth | `supabase_flutter` | Optional Postgres sync via UUID idempotent `upsert` and RLS (`auth.uid() = user_id`), paired with in-memory `SimulatedRemoteSyncDataSource` |
@@ -186,7 +181,7 @@ lib/
 │   ├── models/             # SyncStatus enum
 │   ├── result/             # Dart 3 sealed Result<T> (Success / Err)
 │   ├── router/             # go_router auth-guarded StatefulShellRoute
-│   ├── theme/              # Swiss Fintech Light & OLED Dark ThemeData + ThemeCubit
+│   ├── theme/              # Light & OLED Dark ThemeData + ThemeCubit
 │   ├── time/               # AppClock & FixedClock abstractions
 │   ├── utils/              # Integer minor-unit CurrencyFormatter & compact axis helpers
 │   └── widgets/            # Shared LoadingStateWidget, EmptyStateWidget, ErrorStateWidget
